@@ -280,7 +280,7 @@ public class MapboxBridge: NSObject {
             self.cameraChangeCallback?(userInfo)
             
             self.cameraIdleWorkItem?.cancel()
-            let work = DispatchWorkItem { [weak self] in
+            let work = DispatchWorkItem { [weak self = self] in
                 guard let self = self, let mv = self.mapView else { return }
                 let st = mv.mapboxMap.cameraState
                 let info: [String: Any] = [
@@ -472,8 +472,9 @@ public class MapboxBridge: NSObject {
     // markers: NSArray of NSDictionary { lat, lng, id?, title?, subtitle?, icon? }
     @objc public func addMarkers(_ markersJSON: String) {
         guard let mv = mapView else { return }
-        guard let data = markersJSON.data(using: .utf8) else { return }
-        guard let markers = try? JSONSerialization.jsonObject(with: data, options: []) as? [NSDictionary] else { return }
+        guard let data = markersJSON.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data, options: []),
+              let markers = json as? [NSDictionary] else { return }
         
         let manager = ensurePointAnnotationManager(for: mv)
         
@@ -524,8 +525,9 @@ public class MapboxBridge: NSObject {
             manager.annotations.removeAll()
             return
         }
-        guard let data = idsJSON!.data(using: .utf8) else { return }
-        guard let ids = try? JSONSerialization.jsonObject(with: data, options: []) as? [String] else { return }
+        guard let idsJSON = idsJSON, let data = idsJSON.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data, options: []),
+              let ids = json as? [String] else { return }
         
         var idSet = Set<String>()
         for case let v  in ids {
@@ -919,7 +921,8 @@ public class MapboxBridge: NSObject {
     @objc public func addSourceVector(_ sourceId: String, _ optionsJSON: String) -> Bool {
         guard let mv = mapView else { return false }
         guard let data = optionsJSON.data(using: .utf8),
-              let opts = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else { return false }
+              let json = try? JSONSerialization.jsonObject(with: data, options: []),
+              let opts = json as? [String: Any] else { return false }
         var source = VectorSource(id: sourceId)
         if let url = opts["url"] as? String {
             source.url = url
@@ -937,7 +940,8 @@ public class MapboxBridge: NSObject {
     @objc public func addSourceRaster(_ sourceId: String, _ optionsJSON: String) -> Bool {
         guard let mv = mapView else { return false }
         guard let data = optionsJSON.data(using: .utf8),
-              let opts = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else { return false }
+              let json = try? JSONSerialization.jsonObject(with: data, options: []),
+              let opts = json as? [String: Any] else { return false }
         var source = RasterSource(id: sourceId)
         if let url = opts["url"] as? String {
             source.url = url
@@ -989,9 +993,12 @@ public class MapboxBridge: NSObject {
     // optionsJSON can contain strokeColor, strokeWidth, strokeOpacity for polyline; fillColor, fillOpacity for polygon
     @objc public func addPolyline(_ id: String, _ coordsJSON: String, _ optionsJSON: String?) -> Bool {
         guard let mv = mapView else { return false }
-        guard let data = coordsJSON.data(using: .utf8), let coords = try? JSONSerialization.jsonObject(with: data, options: []) as? [[Double]] else { return false }
+        guard let data = coordsJSON.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data, options: []),
+              let coords = json as? [[Double]] else { return false }
         var ccoords = [CLLocationCoordinate2D]()
         for item in coords {
+            guard item.count >= 2 else { continue }
             ccoords.append(CLLocationCoordinate2D(latitude: item[1], longitude: item[0]))
         }
         if (ccoords.isEmpty) {
@@ -1077,7 +1084,9 @@ public class MapboxBridge: NSObject {
     
     @objc public func addLinePoint(_ id: String, _ lnglatJSON: String, _ sourceId: String?) -> Bool {
         guard let mv = mapView else { return false }
-        guard let data = lnglatJSON.data(using: .utf8), let coords = try? JSONSerialization.jsonObject(with: data, options: []) as? [Double] else { return false }
+        guard let data = lnglatJSON.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data, options: []),
+              let coords = json as? [Double], coords.count >= 2 else { return false }
         var actualSourceId = sourceId
         if (actualSourceId == nil) {
             actualSourceId = id + "_source"
@@ -1276,7 +1285,8 @@ public class MapboxBridge: NSObject {
         guard let mv = mapView else { return false }
         
         guard let data = optionsJSON.data(using: .utf8),
-              let obj = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else {
+              let json = try? JSONSerialization.jsonObject(with: data, options: []),
+              let obj = json as? [String: Any] else {
             return false
         }
         
